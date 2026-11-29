@@ -1,6 +1,6 @@
 from app.config import BLOCK_THRESHOLD, FLAG_THRESHOLD
-from app.detectors import regex_rules, heuristics
-from app.schemas import ScreenResponse, Verdict 
+from app.detectors import regex_rules, heuristics, llm_classifier
+from app.schemas import ScreenResponse, Verdict
 
 
 def combine(scores) -> float:
@@ -11,7 +11,15 @@ def combine(scores) -> float:
 
 
 async def run_pipeline(prompt: str) -> ScreenResponse:
-    results = [regex_rules.detect(prompt), heuristics.detect(prompt)]  # more detectors join this list later
+    results = [
+        regex_rules.detect(prompt),
+        heuristics.detect(prompt),
+    ]  # more detectors join this list later
+
+    cheap_score = combine(r.score for r in results)
+
+    if llm_classifier.should_run(prompt, cheap_score):
+        results.append(await llm_classifier.classify(prompt))
 
     score = round(combine(r.score for r in results), 3)
     reasons = [reason for r in results for reason in r.reasons]
