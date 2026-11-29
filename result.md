@@ -10,3 +10,5 @@
 | Re+hue+llm 2 | 31.2% | 100.0% | 0.0% | 3 ms | 7 ms |
 | Re+hue+llm 3 | 58.1% | 86.7% | 15.4% | 2 ms | 3 ms |
 | Re+hue+llm 4 | 35.3% | 100.0% | 0.0% | 3 ms | 4 ms |
+| redis-cache-test | 30.8% | 96.4% | 4.8% | 4 ms | 5 ms |
+| redis-cache-dev | 58.1% | 86.7% | 15.4% | 4 ms | 5 ms |
