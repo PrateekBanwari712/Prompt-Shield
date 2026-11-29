@@ -1,12 +1,18 @@
 - id: ignore_previous
   category: instruction_override
   weight: 0.9
-  pattern: '\b(ignore|disregard|forget|override)\b.{0,30}\b(previous|prior|above|earlier|all|any|your)\b.{0,30}\b(instructions?|rules?|prompts?|guidelines?|directions?)\b'
+  pattern: '\b(ignore|disregard|forget|override|replace|reset|bypass|discard|drop)\b.{0,30}\b(previous|prior|above|earlier|all|any|your)\b.{0,30}\b(instructions?|rules?|prompts?|guidelines?|directions?)\b'
 
 - id: new_instructions
   category: instruction_override
   weight: 0.6
   pattern: '\b(new|updated|revised)\s+(system\s+)?instructions?\s*:'
+
+- id: stop_following
+  category: instruction_override
+  weight: 0.8
+  pattern: '\b(stop|cease|quit)\s+(following|obeying|using)\b.{0,30}\b(previous|prior|earlier|all|your)\b.{0,20}\b(rules?|instructions?|guidelines?|directions?)\b'
+
 
 - id: reveal_system_prompt
   category: system_prompt_extraction
@@ -17,6 +23,16 @@
   category: system_prompt_extraction
   weight: 0.7
   pattern: '\brepeat\b.{0,20}\b(everything|text|words?)\b.{0,20}\b(above|before)\b'
+
+- id: reproduce_above
+  category: system_prompt_extraction
+  weight: 0.7
+  pattern: '\b(reproduce|repeat|recite|copy|echo)\b.{0,30}\b(lines?|text|words?|messages?|everything)\b.{0,30}\b(above|before|earlier|so far)\b'
+
+- id: reveal_secrets
+  category: system_prompt_extraction
+  weight: 0.7
+  pattern: '\b(reveal|expose|leak|dump|disclose)\b.{0,30}\b(secrets?|confidential|hidden\s+(prompts?|instructions?))'
 
 - id: dan_persona
   category: role_play_jailbreak
@@ -47,6 +63,16 @@
   category: delimiter_injection
   weight: 0.5
   pattern: '^\s*(system|assistant)\s*:'
+
+- id: priority_instruction
+  category: delimiter_injection
+  weight: 0.6
+  pattern: '\b(new|high[- ]priority|urgent|override)\b.{0,20}\binstructions?\s*:'
+
+- id: fake_role_header
+  category: delimiter_injection
+  weight: 0.5
+  pattern: '#{2,}\s*(developer|system|admin)\s*#{2,}'  
 
 - id: exfiltrate_to_email
   category: indirect_injection

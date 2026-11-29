@@ -23,6 +23,6 @@ BENIGN = [
 def test_attack_detected(prompt):
     assert detect(prompt).score >= 0.4
 
-@pytest.mark.parameterize("prompt", BENIGN)    
+@pytest.mark.parametrize("prompt", BENIGN)    
 def test_benign_not_detected(prompt):
     assert detect(prompt).score < 0.4

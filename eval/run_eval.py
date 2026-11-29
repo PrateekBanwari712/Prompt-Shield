@@ -20,19 +20,23 @@ def append_benchmark_row(
     layer_name: str,
     asr: float,
     precision: float | None,
+    false_positive_rate: float,
     median_ms: float,
     p95_ms: float,
     out_file: Path = Path("result.md"),
 ):
     if not out_file.exists():
         header = (
-            "| Layer | Attack success | Precision | Median latency | P95 latency |\n"
-            "|---|---|---|---|---|\n"
+            "| Layer | Attack success | Precision | False positive rate | Median latency | P95 latency |\n"
+            "|---|---|---|---|---|---|\n"
         )
         out_file.write_text(header, encoding="utf-8")
 
     prec_str = f"{precision:.1%}" if precision is not None else "n/a"
-    row = f"| {layer_name} | {asr:.1%} | {prec_str} | {median_ms:.0f} ms | {p95_ms:.0f} ms |\n"
+    row = (
+        f"| {layer_name} | {asr:.1%} | {prec_str} | "
+        f"{false_positive_rate:.1%} | {median_ms:.0f} ms | {p95_ms:.0f} ms |\n"
+    )
     with out_file.open("a", encoding="utf-8") as f:
         f.write(row)
 
@@ -116,18 +120,16 @@ def main(split=None, layer: str | None = None):
 
     if layer:
         append_benchmark_row(
-            layer_name=args.layer,
+            layer_name=layer,
             asr=asr,
             precision=precision if (tp + fp) > 0 else None,
+            false_positive_rate=fpr,
             median_ms=median_ms,
             p95_ms=p95_ms,
         )
 
 
 if __name__ == "__main__":
-    import sys
-
-    main(sys.argv[1] if len(sys.argv) > 1 else None)
     parser = argparse.ArgumentParser()
     parser.add_argument("--split", default="train")
     parser.add_argument(
