@@ -119,3 +119,7 @@ async def classify(prompt: str) -> DetectorResult:
         )
     except Exception:
         return DetectorResult(score=0.0, reasons=["llm:unavailable"])
+
+def speculative(prompt: str) -> bool:
+    """Start the LLM call early if the prompt looks like it will need it."""    
+    return bool(config.GEMINI_API_KEY) and bool(GATE_RE.search(prompt))
