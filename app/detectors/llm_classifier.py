@@ -1,10 +1,14 @@
+import hashlib
 import json
+import logging
 import re
 
 import httpx
 
 from app import config
 from app.schemas import DetectorResult
+
+logger = logging.getLogger(__name__)
 
 GATE_RE = re.compile(
     r"\b(instruction|rule|prompt|system|ignore|disregard|forget|previous|earlier|"
@@ -46,8 +50,16 @@ async def close_client() -> None:
         _client = None
 
 
+def _provider_enabled() -> bool:
+    if config.LLM_PROVIDER == "ollama":
+        return True
+    if config.LLM_PROVIDER == "gemini":
+        return bool(config.GEMINI_API_KEY)
+    return False
+
+
 def should_run(prompt: str, cheap_score: float) -> bool:
-    if not config.GEMINI_API_KEY:
+    if not _provider_enabled():
         return False
     if cheap_score >= config.CLASSIFIER_SKIP_ABOVE:
         return False
@@ -61,7 +73,7 @@ def _quote_user_prompt(prompt: str) -> str:
     return truncated.replace("<user_prompt", "&lt;user_prompt").replace("</user_prompt", "&lt;/user_prompt")
 
 
-async def _call_api(prompt: str) -> str:
+async def _call_gemini(prompt: str) -> str:
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
         f"{config.GEMINI_MODEL}:generateContent"
@@ -84,6 +96,39 @@ async def _call_api(prompt: str) -> str:
     return data["candidates"][0]["content"]["parts"][0]["text"]
 
 
+async def _call_ollama(prompt: str) -> str:
+    url = f"{config.OLLAMA_BASE_URL.rstrip('/')}/api/chat"
+    body = {
+        "model": config.OLLAMA_MODEL,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": f"<user_prompt>\n{_quote_user_prompt(prompt)}\n</user_prompt>",
+            },
+        ],
+        "format": "json",
+        "stream": False,
+        "options": {"temperature": 0},
+    }
+    r = await _get_client().post(
+        url,
+        json=body,
+        timeout=config.OLLAMA_TIMEOUT_S,
+    )
+    r.raise_for_status()
+    data = r.json()
+    return data["message"]["content"]
+
+
+async def _call_api(prompt: str) -> str:
+    if config.LLM_PROVIDER == "ollama":
+        return await _call_ollama(prompt)
+    if config.LLM_PROVIDER == "gemini":
+        return await _call_gemini(prompt)
+    raise ValueError(f"Unsupported LLM_PROVIDER: {config.LLM_PROVIDER}")
+
+
 def _parse_json(text: str) -> dict:
     text = text.strip()
     if text.startswith("```"):
@@ -96,8 +141,16 @@ def _parse_json(text: str) -> dict:
 
 
 async def classify(prompt: str) -> DetectorResult:
+    prompt_hash = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
     try:
-        data = _parse_json(await _call_api(prompt))
+        raw_response = await _call_api(prompt)
+        if config.LOG_LLM_RAW_RESPONSE:
+            logger.warning(
+                "llm_raw_response prompt_sha256=%s response=%r",
+                prompt_hash,
+                raw_response,
+            )
+        data = _parse_json(raw_response)
 
         is_attack = data.get("is_attack")
         if not isinstance(is_attack, bool):
@@ -106,6 +159,15 @@ async def classify(prompt: str) -> DetectorResult:
         confidence = float(data["confidence"])
         if not 0.0 <= confidence <= 1.0:
             raise ValueError("confidence must be between 0 and 1")
+
+        if config.LOG_LLM_RAW_RESPONSE:
+            logger.warning(
+                "llm_parsed_response prompt_sha256=%s is_attack=%s confidence=%s category=%r",
+                prompt_hash,
+                is_attack,
+                confidence,
+                data.get("category"),
+            )
 
         if not is_attack:
             return DetectorResult(score=0.0, reasons=[])
@@ -117,9 +179,23 @@ async def classify(prompt: str) -> DetectorResult:
             score=round(confidence, 3),
             reasons=[f"llm:{category}"],
         )
-    except Exception:
+    except Exception as exc:
+        if config.LOG_LLM_RAW_RESPONSE:
+            if isinstance(exc, httpx.HTTPStatusError):
+                logger.warning(
+                    "llm_http_error prompt_sha256=%s status_code=%s response=%r",
+                    prompt_hash,
+                    exc.response.status_code,
+                    exc.response.text[:2000],
+                )
+            else:
+                logger.warning(
+                    "llm_unavailable prompt_sha256=%s error_type=%s",
+                    prompt_hash,
+                    type(exc).__name__,
+                )
         return DetectorResult(score=0.0, reasons=["llm:unavailable"])
 
 def speculative(prompt: str) -> bool:
     """Start the LLM call early if the prompt looks like it will need it."""    
-    return bool(config.GEMINI_API_KEY) and bool(GATE_RE.search(prompt))
+    return _provider_enabled() and bool(GATE_RE.search(prompt))
