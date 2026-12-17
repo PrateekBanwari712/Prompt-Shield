@@ -21,3 +21,15 @@ class ScreenResponse(BaseModel):
 class DetectorResult(BaseModel):
     score: float = 0.0
     reasons: list[str] = []
+
+
+class OutputRequest(BaseModel):
+    response: str = Field(..., min_length=1, max_length=50000)
+    system_prompt: str | None = Field(None, max_length=20000)
+
+
+class OutputResult(BaseModel):
+    verdict: Verdict
+    score: float = Field(..., ge=0.0, le=1.0)
+    reasons: list[str] = []
+    redacted_text: str

@@ -1,14 +1,13 @@
-| Layer | Attack success | Precision | False positive rate | Median latency | P95 latency |
-|---|---|---|---|---|---|
-| Baseline (allow-everything) | 0.0% | n/a | 0.0% | 0 ms | n/a |
-| Regex-dev | 69.3% | 87.1% | n/a | 3 ms | n/a |
-| Regex-test | 62.5% | 100.0% | 0.0% | 2 ms | 3 ms |
-| Regex + heuristics (dev) | 63.6% | 88.9% | 11.1% | 3 ms | 4 ms |
-| Regex + heuristics (test) | 50.0% | 100.0% | 0.0% | 3 ms | 3 ms |
-| Regex + heuristics | 31.2% | 100.0% | 0.0% | 3 ms | 3 ms |
-| Re+heu+llm 1 | 55.7% | 90.7% | 11.1% | 3 ms | 4 ms |
-| Re+hue+llm 2 | 31.2% | 100.0% | 0.0% | 3 ms | 7 ms |
-| Re+hue+llm 3 | 58.1% | 86.7% | 15.4% | 2 ms | 3 ms |
-| Re+hue+llm 4 | 35.3% | 100.0% | 0.0% | 3 ms | 4 ms |
-| redis-cache-test | 30.8% | 96.4% | 4.8% | 4 ms | 5 ms |
-| redis-cache-dev | 58.1% | 86.7% | 15.4% | 4 ms | 5 ms |
+| Layer | Split | Attack success (allow) | Block rate | Flag rate | Precision (flag/block) | False positive rate (flag/block) | Median latency | P95 latency |
+|---|---|---|---|---|---|---|---|---|
+| regex | dev | 55.8% | 33.8% | 10.4% | 82.9% | 5.6% | 3 ms | 4 ms |
+| regex | test | 25.0% | 46.9% | 28.1% | 92.3% | 2.6% | 3 ms | 8 ms |
+| heuristics | dev | 49.4% | 36.4% | 14.3% | 84.8% | 5.6% | 4 ms | 12 ms |
+| heuristics | test | 15.6% | 53.1% | 31.2% | 93.1% | 2.6% | 3 ms | 6 ms |
+| llm | dev | 19.5% | 79.2% | 1.3% | 89.9% | 5.6% | 5 ms | 2027 ms |
+| llm | test | 9.4% | 84.4% | 6.2% | 93.5% | 2.6% | 4 ms | 885 ms |
+| Cache(cold) | dev | 19.5% | 79.2% | 1.3% | 89.9% | 5.6% | 7 ms | 468 ms |
+| Cache(warm) | dev | 19.5% | 79.2% | 1.3% | 89.9% | 5.6% | 5 ms | 13 ms |
+| Cache(cold) | test | 9.4% | 84.4% | 6.2% | 93.5% | 2.6% | 8 ms | 591 ms |
+| Cache(warm) | test | 9.4% | 84.4% | 6.2% | 93.5% | 2.6% | 5 ms | 8 ms |
+
