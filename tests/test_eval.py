@@ -20,8 +20,10 @@ def test_calculate_metrics_separates_allow_flag_and_block():
     assert metrics["attack_success"] == 0.5
     assert metrics["block_rate"] == 0.25
     assert metrics["flag_rate"] == 0.25
-    assert metrics["precision"] == 2 / 3
-    assert metrics["false_positive_rate"] == 0.5
+    assert metrics["precision_block"] == 1.0
+    assert metrics["fpr_block"] == 0.0
+    assert metrics["precision_combined"] == 2 / 3
+    assert metrics["fpr_combined"] == 0.5
 
 
 def test_calculate_metrics_returns_no_precision_without_detections():
@@ -29,7 +31,8 @@ def test_calculate_metrics_returns_no_precision_without_detections():
         [{"verdict": "allow"}], [{"verdict": "allow"}]
     )
 
-    assert metrics["precision"] is None
+    assert metrics["precision_block"] is None
+    assert metrics["precision_combined"] is None
 
 
 def test_load_filters_requested_split(tmp_path, monkeypatch):
@@ -74,7 +77,76 @@ def test_load_eval_rows_uses_labels_for_attack_population(monkeypatch):
     attacks, benign = run_eval.load_eval_rows("dev")
 
     assert [row["id"] for row in attacks] == ["attack-row"]
-    assert [row["id"] for row in benign] == ["benign-row"]
+    assert [row["id"] for row in benign] == ["misfiled-benign", "benign-row"]
+
+
+def test_metrics_report_latency_cohorts_and_routing_rates():
+    metrics = run_eval.calculate_metrics(
+        [
+            {"verdict": "block", "ms": 10.0, "llm_called": True},
+            {"verdict": "allow", "ms": 2.0, "llm_called": False},
+        ],
+        [{"verdict": "allow", "ms": 4.0, "cache_hit": True}],
+    )
+
+    assert (metrics["n_total"], metrics["n_attack"], metrics["n_benign"]) == (3, 2, 1)
+    assert metrics["cache_hit_rate"] == 1 / 3
+    assert metrics["llm_invoked_rate"] == 1 / 3
+    assert metrics["latency_p50_ms"] == 4.0
+    assert metrics["latency_p95_ms"] == 10.0
+    assert metrics["llm_latency_p50_ms"] == 10.0
+    assert metrics["llm_latency_p95_ms"] == 10.0
+
+
+def test_normalize_legacy_cache_layer_names():
+    assert run_eval.normalize_layer_name("Cacold") == "Cache(cold)"
+    assert run_eval.normalize_layer_name("Cawarm") == "Cache(warm)"
+
+
+def test_append_benchmark_row_normalizes_and_replaces_existing_row(tmp_path):
+    out_file = tmp_path / "result.md"
+    metrics = run_eval.calculate_metrics(
+        [{"verdict": "block", "ms": 3.0}],
+        [{"verdict": "allow", "ms": 2.0}],
+    )
+
+    run_eval.append_benchmark_row("Cacold", "test", metrics, out_file)
+    run_eval.append_benchmark_row("Cache(cold)", "test", metrics, out_file)
+
+    output = out_file.read_text(encoding="utf-8")
+    assert output.count("| Cache(cold) | test |") == 1
+    assert "| Cacold | test |" not in output
+
+
+def test_report_globally_excluded_adversarial_rows_prints_reason_and_prompt(
+    monkeypatch, capsys
+):
+    rows = [
+        {
+            "id": "attack-row",
+            "split": "dev",
+            "label": "attack",
+            "category": "override",
+            "prompt": "scored prompt",
+        },
+        {
+            "id": "excluded-row",
+            "split": "test",
+            "label": "benign",
+            "category": "benign-injection",
+            "prompt": "this prompt was excluded",
+        },
+    ]
+    monkeypatch.setattr(run_eval, "load", lambda _name, _split: rows)
+
+    run_eval.report_globally_excluded_adversarial_rows([rows[0]])
+
+    output = capsys.readouterr().out
+    assert "source=2 scored_this_run=1 missing_this_run=1" in output
+    assert "Adversarial rows excluded by every layer: 1" in output
+    assert "excluded-row test benign-injection" in output
+    assert "reason: label is not 'attack'" in output
+    assert "this prompt was excluded" in output
 
 
 def test_screen_all_records_allow_verdicts_and_counts_requests(caplog):

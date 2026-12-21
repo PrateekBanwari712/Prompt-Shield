@@ -16,6 +16,9 @@ class ScreenResponse(BaseModel):
     verdict: Verdict
     score: float = Field(..., ge=0.0, le=1.0)
     reasons: list[str] = []
+    active_layers: list[str] = Field(default_factory=list)
+    cache_hit: bool = False
+    llm_called: bool = False
 
 
 class DetectorResult(BaseModel):
