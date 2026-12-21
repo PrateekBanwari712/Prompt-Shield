@@ -44,38 +44,74 @@ async def _screen(prompt: str) -> ScreenResponse:
     return ScreenResponse(verdict=verdict, score=score, reasons=reasons)
 
 
-async def run_pipeline(prompt: str) -> ScreenResponse:
-    results = [
-        regex_rules.detect(prompt),
-        heuristics.detect(prompt),
-    ]  # more detectors join this list later
-
-    cheap_score = combine(r.score for r in results)
-
-    # if llm_classifier.should_run(prompt, cheap_score):
-    #     results.append(await llm_classifier.classify(prompt))
-
+def _response(results, active_layers, *, cache_hit=False, llm_called=False):
     score = round(combine(r.score for r in results), 3)
     reasons = [reason for r in results for reason in r.reasons]
-
     if score >= BLOCK_THRESHOLD:
         verdict = Verdict.block
     elif score >= FLAG_THRESHOLD:
-         verdict = Verdict.flag
+        verdict = Verdict.flag
     else:
         verdict = Verdict.allow
 
-    return ScreenResponse(verdict=verdict, score=score, reasons=reasons)
+    return ScreenResponse(
+        verdict=verdict,
+        score=score,
+        reasons=reasons,
+        active_layers=active_layers,
+        cache_hit=cache_hit,
+        llm_called=llm_called,
+    )
 
-    # Skipped the whole pipeline for screening llm with cheap check seperately
 
-    # cached = await cache.get_cached(prompt)
-    # if cached is not None:
-    #     return cached
+async def run_pipeline(
+    prompt: str,
+    *,
+    layer: str = "cache",
+    cache_namespace: str | None = None,
+) -> ScreenResponse:
+    if layer not in {"regex", "heuristics", "llm", "cache"}:
+        raise ValueError(f"Unsupported screening layer: {layer}")
 
-    # response = await _screen(prompt)
+    active_layers = {
+        "regex": ["regex"],
+        "heuristics": ["regex", "heuristics"],
+        "llm": ["regex", "heuristics", "llm"],
+        "cache": ["regex", "heuristics", "llm", "cache"],
+    }[layer]
 
-    # # Don;t cache a result produced while the classifier was down
-    # if "llm:unavailable" not in response.reasons:
-    #     await cache.set_cached(prompt, response)
-    # return response
+    if layer == "cache":
+        cached = (
+            await cache.get_cached(prompt, cache_namespace)
+            if cache_namespace is not None
+            else await cache.get_cached(prompt)
+        )
+        if cached is not None:
+            return cached.model_copy(
+                update={
+                    "active_layers": active_layers,
+                    "cache_hit": True,
+                    "llm_called": False,
+                }
+            )
+
+    results = [regex_rules.detect(prompt)]
+    llm_called = False
+    if layer != "regex":
+        results.append(heuristics.detect(prompt))
+
+    if layer in {"llm", "cache"}:
+        cheap_score = combine(result.score for result in results)
+        if llm_classifier.should_run(prompt, cheap_score):
+            llm_called = True
+            results.append(await llm_classifier.classify(prompt))
+
+    response = _response(
+        results, active_layers, cache_hit=False, llm_called=llm_called
+    )
+    if layer == "cache" and "llm:unavailable" not in response.reasons:
+        if cache_namespace is not None:
+            await cache.set_cached(prompt, response, cache_namespace)
+        else:
+            await cache.set_cached(prompt, response)
+    return response

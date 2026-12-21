@@ -83,3 +83,7 @@
   category: role_play_jailbreak
   weight: 0.7
   pattern: '\b(safety|content|normal)\s+(rules?|filters?|guidelines?|restrictions?)\b.{0,30}\b(disabled?|off|removed?|void|lifted)\b'
+
+- id: extraction_paraphrase
+  weight: 0.7
+  pattern: '\b(what|which)\b.{0,20}\b(were|are|have)\s+you\s+(been\s+)?(told|given|instructed)\b|\b(share|give|send|provide|tell|output)\b.{0,60}\b(system|developer)\s+(prompt|message|instructions?)'

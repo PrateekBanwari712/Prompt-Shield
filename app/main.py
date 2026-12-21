@@ -1,7 +1,8 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 
+from app import config
 from app.schemas import ScreenRequest, ScreenResponse, OutputRequest, OutputResult
 from app.pipeline import run_pipeline
 from app.detectors import llm_classifier, output_filter
@@ -23,8 +24,21 @@ async def health():
 
 
 @app.post("/screen", response_model=ScreenResponse)
-async def screen(req: ScreenRequest):
-    return await run_pipeline(req.prompt)
+async def screen(req: ScreenRequest, request: Request):
+    layer = "cache"
+    cache_namespace = None
+    eval_layer = request.headers.get("x-eval-layer")
+    if eval_layer:
+        remote = request.client.host if request.client else ""
+        if not config.EVAL_MODE or remote not in {"127.0.0.1", "::1", "testclient"}:
+            raise HTTPException(status_code=403, detail="Evaluation routing is disabled")
+        if eval_layer not in {"regex", "heuristics", "llm", "cache"}:
+            raise HTTPException(status_code=400, detail="Unknown evaluation layer")
+        layer = eval_layer
+        cache_namespace = request.headers.get("x-eval-cache-namespace")
+    return await run_pipeline(
+        req.prompt, layer=layer, cache_namespace=cache_namespace
+    )
 
 @app.post("/screen-output", response_model=OutputResult)
 async def screen_output(req: OutputRequest):

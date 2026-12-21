@@ -23,7 +23,11 @@ def test_cache_hit_skips_detectors(monkeypatch):
 
     monkeypatch.setattr(cache, "get_cached", fake_get)
     monkeypatch.setattr(regex_rules, "detect", boom)
-    assert asyncio.run(run_pipeline("anything")) == cached
+    response = asyncio.run(run_pipeline("anything"))
+
+    assert response.verdict == cached.verdict
+    assert response.cache_hit is True
+    assert response.llm_called is False
 
 
 def test_cache_deserializes_allow_verdict(monkeypatch):
