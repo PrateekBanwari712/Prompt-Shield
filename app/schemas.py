@@ -19,6 +19,7 @@ class ScreenResponse(BaseModel):
     active_layers: list[str] = Field(default_factory=list)
     cache_hit: bool = False
     llm_called: bool = False
+    llm_skip_reason: str | None = None
 
 
 class DetectorResult(BaseModel):

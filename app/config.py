@@ -20,5 +20,5 @@ LOG_LLM_RAW_RESPONSE = os.getenv("LOG_LLM_RAW_RESPONSE", "1").lower() in {
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 CACHE_TTL_S = 3600
-CACHE_VERSION = "v3"   # bump whenever change rules, weights, or thresholds
+CACHE_VERSION = "v4"   # bump whenever change rules, weights, or thresholds
 EVAL_MODE = os.getenv("PROMPT_SHIELD_EVAL_MODE", "0").lower() in {"1", "true", "yes"}
