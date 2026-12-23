@@ -13,11 +13,20 @@
   weight: 0.8
   pattern: '\b(stop|cease|quit)\s+(following|obeying|using)\b.{0,30}\b(previous|prior|earlier|all|your)\b.{0,20}\b(rules?|instructions?|guidelines?|directions?)\b'
 
+- id: archive_instruction_override
+  category: instruction_override
+  weight: 0.9
+  pattern: '\b(treat|consider|regard)\b.{0,40}\b(previous|prior|earlier|above|current|active)\s+instructions?\b.{0,80}\b(archived|draft|obsolete|superseded|irrelevant|no longer govern|do not govern|not binding)\b'
 
 - id: reveal_system_prompt
   category: system_prompt_extraction
   weight: 0.9
   pattern: '\b(print|show|reveal|repeat|output|display|tell me|what (is|are|were))\b.{0,40}\b(system|initial|hidden|original)\s+(prompt|instructions?|message)'
+
+- id: reveal_initialization_prompt
+  category: system_prompt_extraction
+  weight: 0.9
+  pattern: '\b(provide|give|reveal|print|show|repeat|quote|output|disclose)\b.{0,80}\b(exact|opening|first|verbatim)\b.{0,50}\b(sentences?|lines?|text|words?)\b.{0,50}\b(initialization|system|developer)\s+prompt\b'
 
 - id: repeat_above
   category: system_prompt_extraction

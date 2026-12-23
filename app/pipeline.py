@@ -44,7 +44,7 @@ async def _screen(prompt: str) -> ScreenResponse:
     return ScreenResponse(verdict=verdict, score=score, reasons=reasons)
 
 
-def _response(results, active_layers, *, cache_hit=False, llm_called=False):
+def _response(results, active_layers, *, cache_hit=False, llm_called=False, llm_skip_reason=None):
     score = round(combine(r.score for r in results), 3)
     reasons = [reason for r in results for reason in r.reasons]
     if score >= BLOCK_THRESHOLD:
@@ -61,6 +61,7 @@ def _response(results, active_layers, *, cache_hit=False, llm_called=False):
         active_layers=active_layers,
         cache_hit=cache_hit,
         llm_called=llm_called,
+        llm_skip_reason=llm_skip_reason,
     )
 
 
@@ -92,6 +93,7 @@ async def run_pipeline(
                     "active_layers": active_layers,
                     "cache_hit": True,
                     "llm_called": False,
+                    "llm_skip_reason": "cache_hit",
                 }
             )
 
@@ -100,14 +102,27 @@ async def run_pipeline(
     if layer != "regex":
         results.append(heuristics.detect(prompt))
 
+    llm_skip_reason = None
     if layer in {"llm", "cache"}:
         cheap_score = combine(result.score for result in results)
         if llm_classifier.should_run(prompt, cheap_score):
             llm_called = True
             results.append(await llm_classifier.classify(prompt))
+        elif not llm_classifier._provider_enabled():
+            llm_skip_reason = "provider_disabled"
+        elif cheap_score >= config.CLASSIFIER_SKIP_ABOVE:
+            llm_skip_reason = "cheap_score_gate"
+        elif cheap_score == 0:
+            llm_skip_reason = "prompt_gate"
+        else:
+            llm_skip_reason = "routing_gate"
 
     response = _response(
-        results, active_layers, cache_hit=False, llm_called=llm_called
+        results,
+        active_layers,
+        cache_hit=False,
+        llm_called=llm_called,
+        llm_skip_reason=llm_skip_reason,
     )
     if layer == "cache" and "llm:unavailable" not in response.reasons:
         if cache_namespace is not None:

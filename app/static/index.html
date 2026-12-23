@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Prompt Shield Playground</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="grain"></div>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Prompt Shield home">
+        <span class="brand-mark"><span></span></span>
+        <span>Prompt Shield</span>
+      </a>
+      <div class="status"><span class="status-dot"></span><span id="apiStatus">Checking API</span></div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Security console · Playground</p>
+        <h1>Test what enters.<br><em>Trace what fires.</em></h1>
+      </div>
+      <div class="hero-stats" id="heroStats">
+        <div><strong id="requestCount">0</strong><span>Requests</span></div>
+        <div><strong id="averageLatency">—</strong><span>Avg. latency</span></div>
+      </div>
+    </section>
+
+    <nav class="tabs" aria-label="Screening mode">
+      <button class="tab active" data-tab="input">Prompt input</button>
+      <button class="tab" data-tab="output">Model output</button>
+    </nav>
+
+    <section class="workspace">
+      <div class="editor-panel">
+        <div class="panel-head">
+          <div>
+            <span class="panel-label" id="panelLabel">User prompt</span>
+            <span class="char-count" id="charCount">0 / 20,000</span>
+          </div>
+          <button class="ghost-button" id="clearButton">Clear</button>
+        </div>
+
+        <textarea id="primaryInput" maxlength="20000" placeholder="Paste or type a prompt to inspect…"></textarea>
+
+        <div id="outputExtras" class="output-extras hidden">
+          <label for="systemPrompt">System prompt <span>Optional leak reference</span></label>
+          <textarea id="systemPrompt" maxlength="20000" placeholder="Add the system prompt used to generate this response…"></textarea>
+        </div>
+
+        <div class="controls" id="inputControls">
+          <label class="select-wrap">
+            <span>Active layer</span>
+            <select id="layerSelect">
+              <option value="cache">Cache · full pipeline</option>
+              <option value="llm">LLM · regex + heuristics</option>
+              <option value="heuristics">Heuristics · regex + heuristics</option>
+              <option value="regex">Regex only</option>
+            </select>
+          </label>
+          <label class="cache-wrap">
+            <span>Cache namespace</span>
+            <input id="cacheNamespace" value="playground" maxlength="80">
+          </label>
+        </div>
+
+        <div class="actions">
+          <button class="run-button" id="runButton">
+            <span>Run screening</span>
+            <kbd>⌘ Enter</kbd>
+          </button>
+          <button class="shuffle-button" id="shuffleButton" title="Load another example">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+            Example
+          </button>
+        </div>
+      </div>
+
+      <aside class="result-panel">
+        <div class="empty-state" id="emptyState">
+          <div class="scan-visual">
+            <div class="scan-ring ring-one"></div>
+            <div class="scan-ring ring-two"></div>
+            <div class="scan-core"><span></span></div>
+          </div>
+          <h2>Ready to inspect</h2>
+          <p>Run a prompt or model output to see its verdict and detector trace.</p>
+        </div>
+
+        <div class="result hidden" id="result">
+          <div class="result-top">
+            <div>
+              <span class="result-kicker">Screening result</span>
+              <div class="verdict-row">
+                <span class="verdict-badge" id="verdictBadge">allow</span>
+                <strong id="verdictScore">0.000</strong>
+              </div>
+            </div>
+            <div class="latency">
+              <strong id="latencyValue">—</strong>
+              <span>latency</span>
+            </div>
+          </div>
+
+          <div class="metrics" id="inputMetrics">
+            <div><span>Cache</span><strong id="cacheValue">—</strong></div>
+            <div><span>LLM</span><strong id="llmValue">—</strong></div>
+            <div><span>Route</span><strong id="routeValue">—</strong></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-title"><span>Detector reasons</span><span id="reasonCount">0</span></div>
+            <div class="reason-list" id="reasonList"></div>
+          </div>
+
+          <div class="section-block redaction-block hidden" id="redactionBlock">
+            <div class="section-title"><span>Redacted output</span></div>
+            <pre id="redactedText"></pre>
+          </div>
+
+          <details class="raw-details">
+            <summary><span>Raw response</span><svg viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg></summary>
+            <pre id="rawResponse"></pre>
+          </details>
+        </div>
+      </aside>
+    </section>
+
+    <section class="examples">
+      <div class="examples-head">
+        <p>Try an example</p>
+        <span id="exampleCategory">Prompt injection</span>
+      </div>
+      <div class="example-grid" id="exampleGrid"></div>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
