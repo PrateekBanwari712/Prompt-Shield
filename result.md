@@ -18,6 +18,8 @@ Recomputed through `/screen` with evaluation routing enabled. Cache runs use a f
 
 The equal combined FPRs persisted with confirmed routing and distinct benign requests: the same benign examples were flagged by the progressively active detector sets. This is an observed dataset result, not a shared denominator or reused verdict. Precision and FPR are reported separately for strict `block` and combined `flag` + `block` classifications.
 
+`LLM tail latency & timeouts: Some qwen2.5:3b calls hit the 60s timeout ceiling on local hardware. Because timed-out/failed calls are not cached, they also reappear on warm passes.`
+
 ## Recomputed Benchmark
 
 | Layer | Split | n_total | n_attack | n_benign | Attack success (allow) | Block rate | Flag rate | Precision (block) | FPR (block) | Precision (flag/block) | FPR (flag/block) | Cache hit rate | LLM invoked rate | Latency p50/p95 (all) | Latency p50/p95 (LLM-invoked) |
